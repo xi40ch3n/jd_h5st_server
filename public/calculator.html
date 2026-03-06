@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>科学计算器</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --display: #020617;
+      --key: #1f2937;
+      --key-fn: #334155;
+      --key-op: #0ea5e9;
+      --key-accent: #22c55e;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      padding: 20px;
+    }
+
+    .calculator {
+      width: min(680px, 100%);
+      background: color-mix(in srgb, var(--panel) 92%, black 8%);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 14px;
+      background: #0b1220;
+      border-bottom: 1px solid #243244;
+    }
+
+    .mode-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .mode-btn {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .mode-btn.active {
+      background: #0ea5e9;
+      border-color: #0284c7;
+      color: #fff;
+    }
+
+    .history {
+      font-size: 13px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 58%;
+      text-align: right;
+    }
+
+    .display {
+      background: var(--display);
+      padding: 18px 16px 20px;
+      border-bottom: 1px solid #243244;
+      min-height: 92px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      font-size: clamp(24px, 3.8vw, 42px);
+      line-height: 1.2;
+      word-break: break-all;
+      letter-spacing: 0.4px;
+    }
+
+    .keys {
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    button.key {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 8px;
+      background: var(--key);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 550;
+      transition: transform 0.03s ease, filter 0.15s ease;
+      user-select: none;
+    }
+
+    button.key:hover {
+      filter: brightness(1.08);
+    }
+
+    button.key:active {
+      transform: scale(0.98);
+    }
+
+    .fn {
+      background: var(--key-fn);
+    }
+
+    .op {
+      background: var(--key-op);
+      color: #fff;
+    }
+
+    .accent {
+      background: var(--key-accent);
+      color: #082f1a;
+      font-weight: 700;
+    }
+
+    .danger {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    .wide {
+      grid-column: span 2;
+    }
+
+    .hint {
+      margin: 0;
+      padding: 0 16px 14px;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .keys {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+
+      .history {
+        max-width: 45%;
+      }
+    }
+  </style>
+</head>
+<body>
+<section class="calculator" aria-label="科学计算器">
+  <div class="topbar">
+    <div class="mode-group">
+      <span>角度模式</span>
+      <button class="mode-btn active" data-mode="DEG">DEG</button>
+      <button class="mode-btn" data-mode="RAD">RAD</button>
+    </div>
+    <div id="history" class="history">无历史</div>
+  </div>
+
+  <div id="display" class="display" aria-live="polite">0</div>
+
+  <div class="keys">
+    <button class="key danger" data-action="clear">AC</button>
+    <button class="key fn" data-action="backspace">⌫</button>
+    <button class="key fn" data-value="(">(</button>
+    <button class="key fn" data-value=")">)</button>
+    <button class="key fn" data-value="pi">π</button>
+    <button class="key fn" data-value="e">e</button>
+    <button class="key op" data-value="/">÷</button>
+
+    <button class="key fn" data-value="sin(">sin</button>
+    <button class="key fn" data-value="cos(">cos</button>
+    <button class="key fn" data-value="tan(">tan</button>
+    <button class="key fn" data-value="asin(">asin</button>
+    <button class="key fn" data-value="acos(">acos</button>
+    <button class="key fn" data-value="atan(">atan</button>
+    <button class="key op" data-value="*">×</button>
+
+    <button class="key fn" data-value="ln(">ln</button>
+    <button class="key fn" data-value="log(">log</button>
+    <button class="key fn" data-value="sqrt(">√</button>
+    <button class="key fn" data-value="abs(">abs</button>
+    <button class="key fn" data-value="^">xʸ</button>
+    <button class="key fn" data-value="!">x!</button>
+    <button class="key op" data-value="-">−</button>
+
+    <button class="key fn" data-action="square">x²</button>
+    <button class="key fn" data-action="cube">x³</button>
+    <button class="key fn" data-value="ans">Ans</button>
+    <button class="key fn" data-value="%">mod</button>
+    <button class="key fn" data-action="inv">1/x</button>
+    <button class="key fn" data-action="negate">±</button>
+    <button class="key op" data-value="+">+</button>
+
+    <button class="key" data-value="7">7</button>
+    <button class="key" data-value="8">8</button>
+    <button class="key" data-value="9">9</button>
+    <button class="key" data-value="4">4</button>
+    <button class="key" data-value="5">5</button>
+    <button class="key" data-value="6">6</button>
+    <button class="key accent wide" data-action="equals">=</button>
+
+    <button class="key" data-value="1">1</button>
+    <button class="key" data-value="2">2</button>
+    <button class="key" data-value="3">3</button>
+    <button class="key wide" data-value="0">0</button>
+    <button class="key" data-value=".">.</button>
+  </div>
+
+  <p class="hint">支持键盘输入（Enter 计算，Backspace 删除，Esc 清空）。</p>
+</section>
+
+<script>
+  (() => {
+    const displayEl = document.getElementById('display');
+    const historyEl = document.getElementById('history');
+    const keyEls = document.querySelectorAll('button.key');
+    const modeEls = document.querySelectorAll('.mode-btn');
+
+    let expression = '0';
+    let lastAnswer = 0;
+    let angleMode = 'DEG';
+
+    const fnNames = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sqrt', 'abs', 'ln', 'log'];
+
+    function formatResult(value) {
+      if (!Number.isFinite(value)) {
+        throw new Error('计算结果无效');
+      }
+      if (Math.abs(value) < 1e-12) {
+        value = 0;
+      }
+      const asText = Number.parseFloat(value.toFixed(12)).toString();
+      return asText;
+    }
+
+    function factorial(num) {
+      if (!Number.isFinite(num)) {
+        throw new Error('阶乘参数无效');
+      }
+      if (num < 0 || !Number.isInteger(num)) {
+        throw new Error('阶乘仅支持非负整数');
+      }
+      if (num > 170) {
+        throw new Error('阶乘结果过大');
+      }
+      let result = 1;
+      for (let i = 2; i <= num; i += 1) {
+        result *= i;
+      }
+      return result;
+    }
+
+    function backtrackOperandStart(text, index) {
+      let i = index;
+      if (i < 0) {
+        throw new Error('阶乘表达式错误');
+      }
+
+      if (text[i] === ')') {
+        let depth = 1;
+        i -= 1;
+        while (i >= 0 && depth > 0) {
+          if (text[i] === ')') depth += 1;
+          if (text[i] === '(') depth -= 1;
+          i -= 1;
+        }
+        if (depth !== 0) {
+          throw new Error('括号不匹配');
+        }
+        return i + 1;
+      }
+
+      const isTokenChar = (ch) => /[a-zA-Z0-9._]/.test(ch);
+      while (i >= 0 && isTokenChar(text[i])) {
+        i -= 1;
+      }
+      return i + 1;
+    }
+
+    function transformFactorial(input) {
+      let text = input;
+      let idx = text.indexOf('!');
+      while (idx !== -1) {
+        const start = backtrackOperandStart(text, idx - 1);
+        const operand = text.slice(start, idx).trim();
+        if (!operand) {
+          throw new Error('阶乘表达式错误');
+        }
+        text = `${text.slice(0, start)}factorial(${operand})${text.slice(idx + 1)}`;
+        idx = text.indexOf('!');
+      }
+      return text;
+    }
+
+    function toRadians(value) {
+      return angleMode === 'DEG' ? (value * Math.PI) / 180 : value;
+    }
+
+    function toDegrees(value) {
+      return angleMode === 'DEG' ? (value * 180) / Math.PI : value;
+    }
+
+    function sanitize(raw) {
+      const normalized = raw
+        .replace(/×/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/−/g, '-')
+        .trim();
+
+      if (!normalized) {
+        throw new Error('表达式为空');
+      }
+
+      if (!/^[0-9a-zA-Z+\-*/%^().,!_\s]+$/.test(normalized)) {
+        throw new Error('包含不支持的字符');
+      }
+
+      return normalized;
+    }
+
+    function evaluate(rawExpression) {
+      let expr = sanitize(rawExpression);
+      expr = transformFactorial(expr);
+      expr = expr.replace(/\^/g, '**');
+
+      const scope = {
+        pi: Math.PI,
+        e: Math.E,
+        ans: lastAnswer,
+        sin: (x) => Math.sin(toRadians(x)),
+        cos: (x) => Math.cos(toRadians(x)),
+        tan: (x) => Math.tan(toRadians(x)),
+        asin: (x) => toDegrees(Math.asin(x)),
+        acos: (x) => toDegrees(Math.acos(x)),
+        atan: (x) => toDegrees(Math.atan(x)),
+        sqrt: (x) => Math.sqrt(x),
+        abs: (x) => Math.abs(x),
+        ln: (x) => Math.log(x),
+        log: (x) => Math.log10(x),
+        factorial,
+      };
+
+      const keys = Object.keys(scope);
+      const vals = Object.values(scope);
+      const fn = new Function(...keys, `return (${expr});`);
+      const result = fn(...vals);
+      return Number(result);
+    }
+
+    function refreshDisplay() {
+      displayEl.textContent = expression;
+    }
+
+    function appendValue(value) {
+      if (expression === '0' && value !== '.' && !fnNames.some((name) => value.startsWith(name))) {
+        expression = value;
+      } else {
+        expression += value;
+      }
+      refreshDisplay();
+    }
+
+    function clearAll() {
+      expression = '0';
+      refreshDisplay();
+    }
+
+    function backspace() {
+      if (expression.length <= 1) {
+        expression = '0';
+      } else {
+        expression = expression.slice(0, -1);
+      }
+      refreshDisplay();
+    }
+
+    function negate() {
+      if (expression === '0') return;
+      expression = `(-(${expression}))`;
+      refreshDisplay();
+    }
+
+    function runSpecial(action) {
+      if (action === 'square') {
+        expression = `(${expression})^2`;
+      } else if (action === 'cube') {
+        expression = `(${expression})^3`;
+      } else if (action === 'inv') {
+        expression = `1/(${expression})`;
+      }
+      refreshDisplay();
+    }
+
+    function calculate() {
+      try {
+        const source = expression;
+        const value = evaluate(expression);
+        const text = formatResult(value);
+        lastAnswer = value;
+        expression = text;
+        historyEl.textContent = `${source} = ${text}`;
+        refreshDisplay();
+      } catch (error) {
+        historyEl.textContent = `错误：${error.message}`;
+      }
+    }
+
+    keyEls.forEach((button) => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.action;
+        const value = button.dataset.value;
+
+        if (action === 'clear') return clearAll();
+        if (action === 'backspace') return backspace();
+        if (action === 'equals') return calculate();
+        if (action === 'negate') return negate();
+        if (action === 'square' || action === 'cube' || action === 'inv') return runSpecial(action);
+        if (value) appendValue(value);
+      });
+    });
+
+    modeEls.forEach((button) => {
+      button.addEventListener('click', () => {
+        angleMode = button.dataset.mode;
+        modeEls.forEach((item) => item.classList.remove('active'));
+        button.classList.add('active');
+      });
+    });
+
+    document.addEventListener('keydown', (event) => {
+      const key = event.key;
+
+      if (key === 'Enter') {
+        event.preventDefault();
+        calculate();
+        return;
+      }
+
+      if (key === 'Backspace') {
+        event.preventDefault();
+        backspace();
+        return;
+      }
+
+      if (key === 'Escape') {
+        event.preventDefault();
+        clearAll();
+        return;
+      }
+
+      if (/^[0-9.+\-*/%^()!]$/.test(key)) {
+        appendValue(key);
+      }
+    });
+  })();
+</script>
+</body>
+</html>
